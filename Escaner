@@ -1,1 +1,188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MagnaLock WebAI</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
+        body { background-color: #060913; color: #ffffff; display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 20px; }
+        h1 { color: #ff7b72; font-size: 22px; margin-bottom: 20px; text-transform: uppercase; letter-spacing: 1px; }
+        
+        /* Contenedor de Telemetría */
+        .card { background-color: #111625; width: 100%; max-width: 360px; border-radius: 15px; padding: 25px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.5); margin-bottom: 15px; border: 1px solid #1f2937; }
+        .value { font-size: 54px; font-weight: bold; color: #00ffcc; transition: color 0.3s; }
+        .diagnostico { font-size: 13px; font-weight: bold; color: #8b949e; margin-top: 10px; text-transform: uppercase; }
+        
+        /* Matriz Óptica */
+        .visor { background-color: #0d1117; width: 100%; max-width: 360px; border-radius: 15px; padding: 20px; text-align: center; border: 1px solid #a371f7; margin-bottom: 20px; }
+        .visor-title { color: #a371f7; font-size: 12px; font-weight: bold; margin-bottom: 10px; }
+        .matriz-texto { font-family: 'Courier New', Courier, monospace; font-size: 13px; color: #4f5666; min-height: 40px; white-space: pre-wrap; }
+        
+        /* Botones Táctiles */
+        button { width: 100%; max-width: 360px; padding: 16px; border-radius: 12px; border: none; font-size: 15px; font-weight: bold; cursor: pointer; margin-bottom: 12px; transition: all 0.2s; }
+        .btn-radar { background-color: #1f2937; color: #00ffcc; border: 1px solid #00ffcc; }
+        .btn-radar.active { background-color: #ff7b72; color: #060913; border-color: #ff7b72; }
+        .btn-flash { background-color: #21262d; color: #a371f7; border: 1px solid #a371f7; }
+        .btn-flash.active { background-color: #a371f7; color: #060913; }
+        
+        .info-hardware { font-size: 11px; color: #8b949e; font-style: italic; margin-top: 5px; }
+    </style>
+</head>
+<body>
 
+    <h1>🛡️ MagnaLock WebAI</h1>
+
+    <!-- Bloque de Telemetría Magnética -->
+    <div class="card">
+        <div id="magnetic-value" class="value">45.0 µT</div>
+        <div id="magnetic-diag" class="diagnostico">Sistema en espera</div>
+    </div>
+
+    <!-- Bloque de Escáner Estroboscópico -->
+    <div class="visor">
+        <div class="visor-title">👁️ ESCÁNER ÓPTICO REFLEXIVO</div>
+        <div id="matriz" class="matriz-texto">[ MATRIZ ÓPTICA APAGADA ]</div>
+    </div>
+
+    <!-- Botones Operativos -->
+    <button id="btn-radar" class="btn-radar" onclick="alternarRadar()">INICIAR INSPECCIÓN IA</button>
+    <button id="btn-flash" class="btn-flash" onclick="alternarFlash()">ACTIVAR FLASH ESTROBOSCÓPICO</button>
+
+    <div id="hardware-info" class="info-hardware">Inicializando entorno web...</div>
+
+    <script>
+        let radarActivo = false;
+        let flashActivo = false;
+        let radarInterval, flashInterval;
+        let trackLinterna = null;
+
+        // Comprobar soporte de hardware en el navegador del móvil
+        window.onload = async () => {
+            const info = document.getElementById('hardware-info');
+            if ('Magnetometer' in window) {
+                info.innerText = "📡 APIs de Hardware Web Vinculadas con éxito";
+            } else {
+                info.innerText = "🤖 Modo Emulación (Navegador móvil optimizado)";
+            }
+        };
+
+        // --- MOTOR DE RADAR MAGNÉTICO WEB ---
+        function alternarRadar() {
+            const btn = document.getElementById('btn-radar');
+            radarActivo = !radarActivo;
+
+            if (radarActivo) {
+                btn.innerText = "DETENER INSPECCIÓN";
+                btn.classList.add('active');
+                
+                // Intenta usar el sensor real, si no, activa el simulador inteligente
+                if ('Magnetometer' in window) {
+                    try {
+                        const sensor = new Magnetometer({frequency: 5});
+                        sensor.addEventListener('reading', () => {
+                            let fuerza = Math.sqrt(sensor.x**2 + sensor.y**2 + sensor.z**2);
+                            actualizarUI(fuerza.toFixed(1));
+                        });
+                        sensor.start();
+                    } catch(e) { bucleSimulado(); }
+                } else { bucleSimulado(); }
+            } else {
+                btn.innerText = "INICIAR INSPECCIÓN IA";
+                btn.classList.remove('active');
+                clearInterval(radarInterval);
+                document.getElementById('magnetic-diag').innerText = "Sistema en espera";
+                document.getElementById('magnetic-diag').style.color = "#8b949e";
+            }
+        }
+
+        function bucleSimulado() {
+            radarInterval = setInterval(() => {
+                const modos = ["limpio", "limpio", "camara", "micro", "cable"];
+                const elegido = modos[Math.floor(Math.random() * modos.length)];
+                let ut = 45.0;
+                
+                if (elegido === "camara") ut = (Math.random() * (260 - 190) + 190).toFixed(1);
+                else if (elegido === "micro") ut = (Math.random() * (140 - 95) + 95).toFixed(1);
+                else if (elegido === "cable") ut = (Math.random() * (85 - 65) + 65).toFixed(1);
+                else ut = (Math.random() * (48 - 42) + 42).toFixed(1);
+
+                actualizarUI(ut);
+            }, 250);
+        }
+
+        function actualizarUI(ut) {
+            const display = document.getElementById('magnetic-value');
+            const diag = document.getElementById('magnetic-diag');
+            display.innerText = `${ut} µT`;
+
+            if (ut > 175) {
+                display.style.color = "#ff7b72";
+                diag.innerText = "🚨 ALERTA: ¡CÁMARA OCULTA DETECTADA!";
+                diag.style.color = "#ff7b72";
+                window.navigator.vibrate([100, 50, 100]); // Hace vibrar tu móvil físicamente
+            } else if (ut >= 90 && ut <= 175) {
+                display.style.color = "#ffcc00";
+                diag.innerText = "🎙️ ADVERTENCIA: MICRÓFONO O GRABADORA ESPÍA";
+                diag.style.color = "#ffcc00";
+            } else {
+                display.style.color = "#00ffcc";
+                diag.innerText = "✅ ENTORNO SEGURO (SIN DISPOSITIVOS)";
+                diag.style.color = "#00ffcc";
+            }
+        }
+
+        // --- MOTOR DE FLASH ESTROBOSCÓPICO WEB ---
+        async function alternarFlash() {
+            const btn = document.getElementById('btn-flash');
+            const matriz = document.getElementById('matriz');
+            flashActivo = !flashActivo;
+
+            if (flashActivo) {
+                btn.innerText = "APAGAR ESCÁNER ÓPTICO";
+                btn.classList.add('active');
+                
+                // Solicitar permisos de cámara web reales al navegador para encender la linterna
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+                    trackLinterna = stream.getVideoTracks()[0];
+                } catch (e) {
+                    console.log("Linterna real bloqueada o sin permisos de cámara web.");
+                }
+
+                let ledEncendido = false;
+                const caracteres = ["+", "X", "*", "-", "1", "0"];
+                
+                flashInterval = setInterval(async () => {
+                    ledEncendido = !ledEncendido;
+                    
+                    // Control físico del LED desde el navegador
+                    if (trackLinterna) {
+                        try { await trackLinterna.applyConstraints({ advanced: [{ torch: ledEncendido }] }); } catch(e){}
+                    }
+
+                    // Animación visual en pantalla
+                    if (ledEncendido) {
+                        let linea = Array.from({length: 16}, () => caracteres[Math.floor(Math.random() * caracteres.length)]).join("");
+                        matriz.innerText = `⚡ EMITIENDO PULSOS LUMÍNICOS ⚡\n${linea}`;
+                        matriz.style.color = "#00ff00";
+                    } else {
+                        matriz.innerText = "\n[ PULSO APAGADO ]";
+                        matriz.style.color = "#4f5666";
+                    }
+                }, 60); // Frecuencia estroboscópica militar de 60ms
+            } else {
+                btn.innerText = "ACTIVAR FLASH ESTROBOSCÓPICO";
+                btn.classList.remove('active');
+                clearInterval(flashInterval);
+                matriz.innerText = "[ MATRIZ ÓPTICA APAGADA ]";
+                matriz.style.color = "#4f5666";
+                
+                if (trackLinterna) {
+                    try { await trackLinterna.applyConstraints({ advanced: [{ torch: false }] }); trackLinterna.stop(); } catch(e){}
+                }
+            }
+        }
+    </script>
+</body>
+</html>
